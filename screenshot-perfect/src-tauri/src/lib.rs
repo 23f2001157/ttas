@@ -252,6 +252,51 @@ fn resolve_python_path(root: &Path) -> PathBuf {
     }
 }
 
+/// Runs a child process to completion, collecting stdout/stderr on separate threads so a chatty
+/// child can never deadlock, and killing it if it runs longer than `limit`.
+fn output_with_timeout(
+    cmd: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> std::io::Result<std::process::Output> {
+    use std::io::Read;
+    cmd.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    let mut child = cmd.spawn()?;
+    let mut out = child.stdout.take();
+    let mut err = child.stderr.take();
+    let t_out = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        if let Some(o) = out.as_mut() { let _ = o.read_to_end(&mut b); }
+        b
+    });
+    let t_err = std::thread::spawn(move || {
+        let mut b = Vec::new();
+        if let Some(e) = err.as_mut() { let _ = e.read_to_end(&mut b); }
+        b
+    });
+    let started = Instant::now();
+    let status = loop {
+        if let Some(st) = child.try_wait()? {
+            break st;
+        }
+        if started.elapsed() >= limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = t_out.join();
+            let _ = t_err.join();
+            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "process timed out"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    Ok(std::process::Output {
+        status,
+        stdout: t_out.join().unwrap_or_default(),
+        stderr: t_err.join().unwrap_or_default(),
+    })
+}
+
+const CLI_TIMEOUT_SECS: u64 = 300;
+const PYTHON_TIMEOUT_SECS: u64 = 180;
+
 fn run_cli(args: &[&str]) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let cli = resolve_cli_path(&root);
@@ -265,9 +310,13 @@ fn run_cli(args: &[&str]) -> Result<serde_json::Value, String> {
     let mut cmd = std::process::Command::new(&cli);
     cmd.args(args);
     eprintln!("[tauri-bridge] invoking {:?} with args: {:?}", cli.file_name().unwrap_or_default(), args);
-    let output = cmd
-        .output()
-        .map_err(|e| format!("Failed to spawn timetable_cli: {e}"))?;
+    let output = output_with_timeout(&mut cmd, std::time::Duration::from_secs(CLI_TIMEOUT_SECS)).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            "The scheduling engine took too long and was stopped. Try again, or reduce the number of sections.".to_string()
+        } else {
+            format!("Failed to spawn timetable_cli: {e}")
+        }
+    })?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -347,7 +396,10 @@ fn run_python(root: &Path, script_name: &str, args: &[&str]) -> Result<String, S
         cmd.current_dir(root);
     }
 
-    let output = cmd.output().map_err(|e| {
+    let output = output_with_timeout(&mut cmd, std::time::Duration::from_secs(PYTHON_TIMEOUT_SECS)).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            return format!("The {} file took too long to process and was stopped. Close it in Excel, check that it is a normal .xlsx file, and try again.", if script_name.contains("elective") { "elective enrollment" } else { "course" });
+        }
         eprintln!("[tauri-bridge] failed to launch Python ({}) for {script_name}: {e}", python.display());
         "The built-in importer could not start. The app files look incomplete; please reinstall Timetable Scheduler from the copy you were given.".to_string()
     })?;
@@ -597,7 +649,7 @@ fn get_active_workspace_paths(root: &Path) -> WorkspacePaths {
 // Existing Core Tauri Commands (Aware of Active Workspace)
 // -----------------------------------------------------------------------------
 
-#[tauri::command]
+#[tauri::command(async)]
 fn app_status() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let cli = resolve_cli_path(&root);
@@ -645,7 +697,7 @@ fn app_status() -> Result<serde_json::Value, String> {
     ])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dataset_summary() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -663,7 +715,7 @@ fn dataset_summary() -> Result<serde_json::Value, String> {
     run_cli(&["summary", "--dataset", &dataset_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dataset_courses() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -674,7 +726,7 @@ fn dataset_courses() -> Result<serde_json::Value, String> {
     run_cli(&["courses", "--dataset", &dataset_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dataset_staff() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -685,7 +737,7 @@ fn dataset_staff() -> Result<serde_json::Value, String> {
     run_cli(&["faculty", "--dataset", &dataset_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dataset_rooms() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -696,7 +748,7 @@ fn dataset_rooms() -> Result<serde_json::Value, String> {
     run_cli(&["rooms", "--dataset", &dataset_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn dataset_batches() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -707,7 +759,7 @@ fn dataset_batches() -> Result<serde_json::Value, String> {
     run_cli(&["batches", "--dataset", &dataset_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timetable_load() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -869,7 +921,7 @@ async fn timetable_solve(app: tauri::AppHandle) -> Result<serde_json::Value, Str
     .map_err(|e| format!("Reschedule task failed to join: {e}"))?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timetable_validate() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -894,7 +946,7 @@ fn timetable_validate() -> Result<serde_json::Value, String> {
     ])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timetable_validate_candidate(candidate: serde_json::Value) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -952,7 +1004,7 @@ fn extract_faculty_token(course_entry: &str) -> Option<String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_approved_bundles(bundles: Vec<Vec<String>>) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1044,7 +1096,7 @@ fn set_approved_bundles(bundles: Vec<Vec<String>>) -> Result<serde_json::Value, 
     Ok(serde_json::json!({ "success": true, "count": bundle_entries.len() }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timetable_save(timetable: serde_json::Value) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1055,7 +1107,7 @@ fn timetable_save(timetable: serde_json::Value) -> Result<serde_json::Value, Str
     Ok(serde_json::json!({ "success": true }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn electives_analysis() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1063,7 +1115,7 @@ fn electives_analysis() -> Result<serde_json::Value, String> {
     run_cli(&["electives-analysis", "--data-dir", &elective_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn electives_bundles() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1071,7 +1123,7 @@ fn electives_bundles() -> Result<serde_json::Value, String> {
     run_cli(&["electives-bundles", "--data-dir", &elective_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn bundle_approve(id: String) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1085,7 +1137,7 @@ fn bundle_approve(id: String) -> Result<serde_json::Value, String> {
     ])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn bundle_revoke(id: String) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1099,7 +1151,7 @@ fn bundle_revoke(id: String) -> Result<serde_json::Value, String> {
     ])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reports_list() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1297,7 +1349,7 @@ fn show_save_report_dialog(
     )
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_text_file(target_path: String, content: String) -> Result<serde_json::Value, String> {
     let target = clean_file_path(&target_path);
     if let Some(parent) = target.parent() {
@@ -1350,7 +1402,7 @@ fn resolve_template_path(template_type: &str) -> Result<PathBuf, String> {
     ))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn export_template(
     template_type: String,
     target_path: String,
@@ -1374,7 +1426,7 @@ fn export_template(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_template_bytes(template_type: String) -> Result<Vec<u8>, String> {
     let template_file = resolve_template_path(&template_type)?;
     std::fs::read(&template_file).map_err(|e| format!("Failed to read template {}: {e}", template_file.display()))
@@ -1417,7 +1469,7 @@ fn reveal_in_finder(path: String) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn timetable_export_pdf(target_path: Option<String>) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1469,7 +1521,7 @@ fn timetable_export_pdf(target_path: Option<String>) -> Result<serde_json::Value
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn activity_log() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let paths = get_active_workspace_paths(&root);
@@ -1501,7 +1553,7 @@ fn reconcile_bundle_flag(root: &Path, ws: &mut WorkspaceItem) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_list() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let mut manifest = load_workspaces_manifest(&root);
@@ -1511,7 +1563,7 @@ fn workspace_list() -> Result<serde_json::Value, String> {
     serde_json::to_value(&manifest).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_get_active() -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let manifest = load_workspaces_manifest(&root);
@@ -1532,7 +1584,7 @@ fn workspace_get_active() -> Result<serde_json::Value, String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_set_active(workspace_id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     let root = resolve_scheduler_root();
@@ -1553,7 +1605,7 @@ fn workspace_set_active(workspace_id: String) -> Result<serde_json::Value, Strin
     serde_json::to_value(active).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_create(name: String) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let _manifest_guard = lock_manifest();
@@ -1693,7 +1745,7 @@ fn build_backup_document(root: &Path) -> Result<serde_json::Value, String> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspaces_backup(target_path: String) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     let target = clean_file_path(&target_path);
@@ -1782,13 +1834,13 @@ fn restore_backup_document(root: &Path, content: &str) -> Result<serde_json::Val
     Ok(serde_json::json!({ "restoredCount": restored.len(), "names": restored }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspaces_restore(content: String) -> Result<serde_json::Value, String> {
     let root = resolve_scheduler_root();
     restore_backup_document(&root, &content)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_delete(workspace_id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     if SCHEDULING_IN_PROGRESS.load(Ordering::SeqCst) {
@@ -1859,7 +1911,7 @@ fn workspace_delete(workspace_id: String) -> Result<serde_json::Value, String> {
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_upload_file(
     workspace_id: String,
     role: String,
@@ -1979,7 +2031,7 @@ fn workspace_upload_file(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_remove_file(
     workspace_id: String,
     role: String,
@@ -2125,7 +2177,7 @@ pub struct DroppedFileInfo {
     pub bytes: Vec<u8>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn read_dropped_file(path: String) -> Result<DroppedFileInfo, String> {
     let p = clean_file_path(&path);
     if !p.exists() || !p.is_file() {
@@ -2146,7 +2198,7 @@ fn read_dropped_file(path: String) -> Result<DroppedFileInfo, String> {
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_normalize(
     workspace_id: String,
     curriculum_file: String,
@@ -2508,7 +2560,7 @@ async fn workspace_solve(app: tauri::AppHandle, workspace_id: String) -> Result<
     .map_err(|e| format!("Workspace solve task failed to join: {e}"))?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_validate(workspace_id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     let root = resolve_scheduler_root();
@@ -2528,7 +2580,7 @@ fn workspace_validate(workspace_id: String) -> Result<serde_json::Value, String>
     ])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_export_pdf(
     workspace_id: String,
     target_path: Option<String>,
@@ -2584,7 +2636,7 @@ fn workspace_export_pdf(
     }))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_bundles(workspace_id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     let root = resolve_scheduler_root();
@@ -2593,7 +2645,7 @@ fn workspace_bundles(workspace_id: String) -> Result<serde_json::Value, String> 
     run_cli(&["electives-bundles", "--data-dir", &elective_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_bundle_approve(workspace_id: String, id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     let root = resolve_scheduler_root();
@@ -2611,7 +2663,7 @@ fn workspace_bundle_approve(workspace_id: String, id: String) -> Result<serde_js
     Ok(res)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_bundle_revoke(workspace_id: String, id: String) -> Result<serde_json::Value, String> {
     let ws_id = validate_workspace_id(&workspace_id)?;
     let root = resolve_scheduler_root();
@@ -2620,7 +2672,7 @@ fn workspace_bundle_revoke(workspace_id: String, id: String) -> Result<serde_jso
     run_cli(&["bundle-revoke", "--id", &id, "--data-dir", &elective_str])
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn workspace_update_room_config(
     workspace_id: Option<String>,
     rooms: Option<Vec<serde_json::Value>>,
@@ -2850,6 +2902,28 @@ mod tests {
     use super::*;
     use std::sync::{Mutex, MutexGuard};
     static TEST_WS_MUTEX: Mutex<()> = Mutex::new(());
+
+    #[cfg(unix)]
+    #[test]
+    fn test_child_process_timeout_kills_and_reports() {
+        let mut slow = std::process::Command::new("sh");
+        slow.args(["-c", "sleep 30"]);
+        let started = Instant::now();
+        let err = output_with_timeout(&mut slow, std::time::Duration::from_millis(300)).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::TimedOut);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5), "slow child must be killed promptly");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_child_process_large_output_does_not_deadlock() {
+        let mut big = std::process::Command::new("sh");
+        big.args(["-c", "head -c 3000000 /dev/zero | tr '\\0' 'x'; echo done >&2"]);
+        let out = output_with_timeout(&mut big, std::time::Duration::from_secs(20)).unwrap();
+        assert!(out.status.success());
+        assert_eq!(out.stdout.len(), 3_000_000);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("done"));
+    }
 
     struct TestEnvGuard<'a> {
         _lock: MutexGuard<'a, ()>,
