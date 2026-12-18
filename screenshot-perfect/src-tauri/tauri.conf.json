@@ -1,0 +1,56 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Timetable Scheduler",
+  "version": "0.1.0",
+  "identifier": "com.cadence.timetable",
+  "build": {
+    "frontendDist": "../dist/client",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Timetable Scheduler",
+        "width": 1280,
+        "height": 840,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://asset.localhost data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "externalBin": [
+      "binaries/timetable_cli"
+    ],
+    "resources": {
+      "../../timetable-scheduler/tools/ingest/normalize.py": "ingest/normalize.py",
+      "../../timetable-scheduler/tools/ingest/elective_analyzer.py": "ingest/elective_analyzer.py",
+      "../../timetable-scheduler/tools/ingest/requirements.txt": "ingest/requirements.txt",
+      "../../timetable-scheduler/tools/ingest/vendor": "ingest/vendor",
+      "python-runtime": "python",
+      "../../timetable-scheduler/data/template/course_data_template.xlsx": "templates/course_data_template.xlsx",
+      "../../timetable-scheduler/data/template/Course_Enrollment_Template.xlsx": "templates/Course_Enrollment_Template.xlsx"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "infoPlist": "Info.plist"
+    },
+    "android": {
+      "debugApplicationIdSuffix": ".debug"
+    }
+  }
+}

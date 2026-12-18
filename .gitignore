@@ -1,0 +1,17 @@
+# OS / Editor / Caches
+.DS_Store
+.vscode/
+.pytest_cache/
+**/.pytest_cache/
+**/__pycache__/
+*.pyc
+
+# Python venvs & local backups
+venv/
+**/venv/
+.venv/
+**/.venv/
+timetable-scheduler/tools/ingest/.backup_baseline/
+
+# CMake build outputs
+timetable-scheduler/build/

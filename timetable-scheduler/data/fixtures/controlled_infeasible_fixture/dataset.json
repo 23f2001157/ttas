@@ -1,0 +1,67 @@
+{
+  "courses": [
+    {
+      "id": 1,
+      "code": "INF0001",
+      "name": "Impossible Classroom Demand Course",
+      "type": "Theory",
+      "theoryHours": 3,
+      "labHours": 0,
+      "requiredRoom": "Any"
+    },
+    {
+      "id": 2,
+      "code": "INF0002",
+      "name": "Advanced Distributed Computing",
+      "type": "Theory",
+      "theoryHours": 3,
+      "labHours": 0,
+      "requiredRoom": "Any"
+    }
+  ],
+  "staff": [
+    {
+      "id": 1,
+      "name": "Dr. Faculty 1"
+    },
+    {
+      "id": 2,
+      "name": "Dr. Faculty 15"
+    }
+  ],
+  "batches": [
+    {
+      "id": 1,
+      "label": "N",
+      "semester": 6,
+      "parentId": null,
+      "studentCount": 76,
+      "contributingBatchIds": []
+    },
+    {
+      "id": 2,
+      "label": "P",
+      "semester": 6,
+      "parentId": null,
+      "studentCount": 74,
+      "contributingBatchIds": []
+    }
+  ],
+  "offerings": [
+    {
+      "courseId": 1,
+      "batchId": 1,
+      "staffId": 1,
+      "labFacultyId": null,
+      "labAssistantId": null
+    },
+    {
+      "courseId": 2,
+      "batchId": 2,
+      "staffId": 2,
+      "labFacultyId": null,
+      "labAssistantId": null
+    }
+  ],
+  "classroomCount": 0
+}

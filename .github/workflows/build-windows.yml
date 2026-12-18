@@ -1,0 +1,137 @@
+name: Build Windows Installer & Executables
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (.exe)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "screenshot-perfect/package-lock.json"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "screenshot-perfect/src-tauri"
+
+      - name: Install frontend dependencies
+        working-directory: screenshot-perfect
+        run: npm install --no-audit --no-fund
+
+      - name: Run frontend unit tests
+        working-directory: screenshot-perfect
+        run: npm test
+
+      - name: Build C++ timetable_cli sidecar for Windows
+        shell: pwsh
+        run: |
+          .\timetable-scheduler\scripts\prepare_sidecar.ps1 -TargetTriple x86_64-pc-windows-msvc
+
+      - name: Prepare bundled Python runtime (checksum-verified)
+        shell: pwsh
+        run: |
+          .\timetable-scheduler\scripts\prepare_python.ps1
+
+      - name: Build Tauri desktop app & Windows installer
+        working-directory: screenshot-perfect
+        run: npm run desktop:build
+
+      - name: Stage Windows .exe builds and portable bundle
+        shell: pwsh
+        run: |
+          $OutDir = "release-assets"
+          $PortableDir = "portable-stage"
+          New-Item -ItemType Directory -Force -Path $OutDir, $PortableDir | Out-Null
+
+          $NsisInstallers = Get-ChildItem -Path "screenshot-perfect\src-tauri\target\release\bundle\nsis" -Filter "*.exe" -ErrorAction SilentlyContinue
+          foreach ($f in $NsisInstallers) {
+            Copy-Item -Force $f.FullName (Join-Path $OutDir $f.Name)
+          }
+
+          $MsiInstallers = Get-ChildItem -Path "screenshot-perfect\src-tauri\target\release\bundle\msi" -Filter "*.msi" -ErrorAction SilentlyContinue
+          foreach ($f in $MsiInstallers) {
+            Copy-Item -Force $f.FullName (Join-Path $OutDir $f.Name)
+          }
+
+          $AppExe = "screenshot-perfect\src-tauri\target\release\timetable-scheduler.exe"
+          $CliExe = "screenshot-perfect\src-tauri\binaries\timetable_cli-x86_64-pc-windows-msvc.exe"
+          if (-not (Test-Path $AppExe)) { throw "Missing $AppExe" }
+          if (-not (Test-Path $CliExe)) { throw "Missing $CliExe" }
+
+          Copy-Item -Force $AppExe (Join-Path $OutDir "timetable-scheduler.exe")
+          Copy-Item -Force $CliExe (Join-Path $OutDir "timetable_cli.exe")
+
+          Copy-Item -Force $AppExe (Join-Path $PortableDir "timetable-scheduler.exe")
+          Copy-Item -Force $CliExe (Join-Path $PortableDir "timetable_cli.exe")
+
+          $IngestDst = Join-Path $PortableDir "ingest"
+          New-Item -ItemType Directory -Force -Path $IngestDst | Out-Null
+          Copy-Item -Force "timetable-scheduler\tools\ingest\normalize.py" $IngestDst
+          Copy-Item -Force "timetable-scheduler\tools\ingest\elective_analyzer.py" $IngestDst
+          Copy-Item -Force "timetable-scheduler\tools\ingest\requirements.txt" $IngestDst
+          Copy-Item -Recurse -Force "timetable-scheduler\tools\ingest\vendor" (Join-Path $IngestDst "vendor")
+
+          Copy-Item -Recurse -Force "screenshot-perfect\src-tauri\python-runtime" (Join-Path $PortableDir "python")
+
+          $TemplatesDst = Join-Path $PortableDir "templates"
+          New-Item -ItemType Directory -Force -Path $TemplatesDst | Out-Null
+          Copy-Item -Force "timetable-scheduler\data\template\course_data_template.xlsx" $TemplatesDst
+          Copy-Item -Force "timetable-scheduler\data\template\Course_Enrollment_Template.xlsx" $TemplatesDst
+
+          Compress-Archive -Path "$PortableDir\*" -DestinationPath (Join-Path $OutDir "Timetable-Scheduler-0.1.0-windows-x64-portable.zip") -Force
+
+          Write-Host "Staged release assets:"
+          Get-ChildItem $OutDir | Format-Table Name, Length
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Timetable-Scheduler-Windows-x64
+          path: release-assets/*
+          retention-days: 30
+
+      - name: Publish GitHub Release with .exe builds
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $Tag = if ("${{ github.ref }}" -like "refs/tags/*") { "${{ github.ref_name }}" } else { "v0.1.0" }
+          $Assets = (Get-ChildItem "release-assets").FullName
+
+          $ErrorActionPreference = "Continue"
+          gh release view $Tag --repo "${{ github.repository }}" 2>$null | Out-Null
+          $ExistsCode = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($ExistsCode -eq 0) {
+            gh release upload $Tag @Assets --clobber --repo "${{ github.repository }}"
+          } else {
+            gh release create $Tag @Assets `
+              --title "Timetable Scheduler $Tag (Windows x64)" `
+              --notes "Automated Windows x64 build including NSIS installer (*-setup.exe), standalone timetable-scheduler.exe & timetable_cli.exe, and portable zip." `
+              --target "${{ github.sha }}" `
+              --repo "${{ github.repository }}"
+          }

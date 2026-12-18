@@ -1,0 +1,457 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Timetable Scheduler design system.
+ * All colours are semantic tokens (oklch). Components must use these, never raw colours.
+ */
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-subtle: var(--subtle);
+  --color-silver: var(--silver);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
+  --color-lecture: var(--lecture);
+  --color-lab: var(--lab);
+  --color-tutorial: var(--tutorial);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.13 0.004 265);        /* #08090B */
+  --foreground: oklch(0.955 0.004 285);       /* #F0F0F3 */
+  --surface: oklch(0.175 0.005 270);          /* #111215 */
+  --surface-2: oklch(0.215 0.006 270);        /* #191A1E */
+  --surface-3: oklch(0.255 0.007 270);        /* #222328 */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.2 0.006 270 / 0.86);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.975 0.003 285);          /* soft white */
+  --primary-foreground: oklch(0.16 0.005 270);
+  --secondary: var(--surface-3);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-2);
+  --muted-foreground: oklch(0.71 0.012 275); /* #A2A4AD */
+  --subtle: oklch(0.56 0.013 275);           /* #737680 */
+  --silver: oklch(0.885 0.01 275);           /* #D8DAE2 */
+  --accent: var(--surface-3);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.64 0.17 25);
+  --destructive-foreground: var(--foreground);
+  --border: oklch(0.89 0.01 275 / 0.12);
+  --input: oklch(0.89 0.01 275 / 0.16);
+  --ring: oklch(0.885 0.01 275 / 0.55);
+  --ok: oklch(0.76 0.11 160);
+  --warn: oklch(0.8 0.12 80);
+  --bad: oklch(0.68 0.16 25);
+  --info: oklch(0.76 0.06 245);
+  --lecture: oklch(0.82 0.03 250);
+  --lab: oklch(0.8 0.05 175);
+  --tutorial: oklch(0.82 0.05 75);
+  --chart-1: var(--silver);
+  --chart-2: var(--info);
+  --chart-3: var(--ok);
+  --chart-4: var(--warn);
+  --chart-5: var(--bad);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--surface-3);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* Glass material (fixed values). */
+  --glass-alpha: 0.588;
+  --glass-background: oklch(0.19 0.006 270 / var(--glass-alpha));
+  --glass-blur: 27.2px;
+  --glass-saturate: 148%;
+  --glass-border: oklch(0.9 0.01 275 / 0.138);
+  --glass-sheen: linear-gradient(180deg,
+      oklch(1 0 0 / 0.079) 0%,
+      oklch(1 0 0 / 0.01) 42%,
+      oklch(0 0 0 / 0.16) 100%);
+  --glass-highlight: inset 0 1px 0 0 oklch(1 0 0 / 0.122),
+    inset 0 -1px 0 0 oklch(0 0 0 / 0.35), inset 0 0 0 1px oklch(1 0 0 / 0.025);
+  --glass-shadow: 0 18px 40px -16px oklch(0 0 0 / 0.75), 0 2px 6px -2px oklch(0 0 0 / 0.5),
+    0 0 36px -8px oklch(0.9 0.01 275 / 0.07);
+  --shadow-float: var(--glass-shadow);
+  --shadow-lift: 0 14px 28px -14px oklch(0 0 0 / 0.85), 0 0 0 1px oklch(0.9 0.01 275 / 0.18);
+  --shadow-panel: 0 1px 0 0 oklch(1 0 0 / 0.04) inset, 0 12px 30px -20px oklch(0 0 0 / 0.8);
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 210ms;
+  --dur-sidebar: 280ms;
+  --ease-sidebar: cubic-bezier(0.65, 0, 0.25, 1);
+  --sidebar-rail: 76px;
+  --sidebar-full: 252px;
+  --ambient: radial-gradient(42% 22% at 50% 0%, oklch(0.92 0.01 275 / 0.16), transparent 75%),
+    radial-gradient(60% 45% at 50% -5%, oklch(0.9 0.01 275 / 0.10), transparent 70%),
+    radial-gradient(35% 30% at 85% 20%, oklch(0.9 0.01 275 / 0.05), transparent 70%),
+    radial-gradient(40% 35% at 10% 60%, oklch(0.9 0.01 275 / 0.035), transparent 70%);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-size: 13.5px;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  [data-density="compact"] body {
+    font-size: 12.5px;
+  }
+}
+
+@utility glass {
+  background: var(--glass-sheen), linear-gradient(var(--glass-background), var(--glass-background));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+
+/* Standalone clickable cards: subtle lift. */
+@utility lift {
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  &:hover, &:focus-visible {
+    transform: scale(1.012);
+    box-shadow: var(--shadow-lift);
+    border-color: oklch(0.9 0.01 275 / 0.22);
+  }
+  &:active { transform: scale(0.995); }
+}
+
+/* Timetable tiles: transform-only lift above neighbours, no layout change. */
+@utility tile-lift {
+  position: relative;
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), filter var(--dur-fast);
+  &:hover, &:focus-visible {
+    transform: scale(1.02);
+    z-index: 20;
+    box-shadow: var(--shadow-lift);
+    filter: brightness(1.12);
+  }
+}
+
+/* Table and list rows: surface feedback, no scaling. */
+@utility row-interactive {
+  transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  &:hover, &:focus-visible {
+    background-color: var(--surface-2);
+    box-shadow: inset 2px 0 0 0 var(--silver);
+  }
+}
+
+/* Buttons and triggers: tactile press. */
+@utility press {
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  &:active { transform: scale(0.97); }
+}
+
+@utility page-enter {
+  animation: page-enter var(--dur-base) var(--ease-out) both;
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes progress-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.25);
+  }
+  50% {
+    transform: translateX(25%) scaleX(0.6);
+  }
+  100% {
+    transform: translateX(120%) scaleX(0.25);
+  }
+}
+
+.animate-progress-indeterminate {
+  animation: progress-indeterminate 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: 0% 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .lift:hover, .lift:focus-visible, .tile-lift:hover, .tile-lift:focus-visible, .press:active { transform: none !important; }
+}
+
+/* Boot Screen — Reference implementation styles adapted from timetable_scheduler_boot.html */
+.boot-screen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 39%, rgba(190, 196, 207, 0.12) 0%, rgba(109, 115, 128, 0.055) 23%, transparent 53%),
+    radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, 0.025), transparent 48%),
+    #08090b;
+  color: #e7e9ee;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  opacity: 1;
+  transition: opacity 350ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.boot-screen-overlay.boot-screen-fadeout {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.boot-splash {
+  width: min(420px, calc(100vw - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transform: translateY(-2vh);
+  animation: boot-enter 700ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.boot-wordmark {
+  margin: 0 0 36px 0;
+  color: #eceef2;
+  font-size: clamp(27px, 4vw, 34px);
+  font-weight: 560;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  font-family: var(--font-sans);
+}
+
+.boot-progress-area {
+  width: 100%;
+}
+
+.boot-progress-track {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.025);
+  position: relative;
+}
+
+.boot-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #777d88, #f0f2f6);
+  box-shadow: 0 0 12px rgba(225, 229, 237, 0.22);
+  transition: width 200ms ease-out, background 300ms ease;
+}
+
+.boot-progress-fill.indeterminate {
+  width: 35%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: boot-indeterminate 1.6s ease-in-out infinite;
+}
+
+.boot-status-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  color: #878b95;
+  font-size: 12px;
+  line-height: 1.4;
+  font-family: var(--font-sans);
+}
+
+.boot-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.boot-status-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #c9cdd5;
+  box-shadow: 0 0 8px rgba(220, 225, 235, 0.5);
+  animation: boot-breathe 1.5s ease-in-out infinite;
+}
+
+.boot-percentage {
+  min-width: 34px;
+  color: #b4b7bf;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-family: var(--font-sans);
+}
+
+.boot-footer {
+  position: fixed;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  color: rgba(160, 164, 174, 0.45);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  font-family: var(--font-sans);
+  pointer-events: none;
+}
+
+.boot-splash.ready .boot-status-dot {
+  background: #a9d4bd;
+  box-shadow: 0 0 8px rgba(169, 212, 189, 0.38);
+}
+
+.boot-splash.ready .boot-progress-fill {
+  background: linear-gradient(90deg, #89bca0, #d8f0e2);
+}
+
+.boot-splash.error .boot-status-dot {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.5);
+  animation: none;
+}
+
+@keyframes boot-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-2vh);
+    filter: blur(0);
+  }
+}
+
+@keyframes boot-breathe {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes boot-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-panel);
+}
+
+@utility ambient {
+  background-image: var(--ambient);
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom dark Liquid Glass scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: oklch(0.95 0.01 275 / 0.15);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: oklch(0.95 0.01 275 / 0.35);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: oklch(0.95 0.01 275 / 0.15) transparent;
+}
+
